@@ -102,7 +102,13 @@
           rad.className = "aktie";
 
           const namn = document.createElement("strong");
-          namn.textContent = `${aktie.namn} (${aktie.symbol})`;
+          namn.textContent = `${aktie.namn} (${aktie.symbol})`;if (aktie === data.aktier[0] && Number(aktie.forandring) > 0) {
+  const boll = document.createElement("span");
+  boll.className = "boll";
+  boll.setAttribute("role", "img");
+  boll.setAttribute("aria-label", "Störst ökning");
+  namn.append(boll);
+}
 
           const detaljer = document.createElement("p");
           detaljer.textContent =
