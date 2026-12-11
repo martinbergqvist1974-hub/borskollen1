@@ -1,35 +1,35 @@
 {
-  "dataTid": "Hämtad 2026-12-11 16:34 svensk tid – kurserna kan vara fördröjda",
+  "dataTid": "Hämtad 2026-12-11 18:04 svensk tid – kurserna kan vara fördröjda",
   "aktier": [
     {
       "namn": "H&M B",
       "symbol": "HM-B.ST",
-      "kurs": 173.1,
-      "forandring": 0.29
+      "kurs": 172.9,
+      "forandring": 0.17
     },
     {
       "namn": "Volvo B",
       "symbol": "VOLV-B.ST",
-      "kurs": 339.5,
-      "forandring": -0.61
+      "kurs": 341.1,
+      "forandring": -0.15
     },
     {
       "namn": "Investor B",
       "symbol": "INVE-B.ST",
-      "kurs": 405.75,
-      "forandring": -0.82
+      "kurs": 406.4,
+      "forandring": -0.66
     },
     {
       "namn": "Atlas Copco A",
       "symbol": "ATCO-A.ST",
-      "kurs": 187.45,
-      "forandring": -1.32
+      "kurs": 188.65,
+      "forandring": -0.68
     },
     {
       "namn": "Ericsson B",
       "symbol": "ERIC-B.ST",
-      "kurs": 104.85,
-      "forandring": -1.55
+      "kurs": 105.55,
+      "forandring": -0.89
     }
   ]
 }
