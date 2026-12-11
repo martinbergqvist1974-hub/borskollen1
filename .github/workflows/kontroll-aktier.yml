@@ -1,0 +1,71 @@
+name: Kontrollera svenska aktier
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kontroll:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Installera Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installera sökverktyget
+        run: pip install yfinance
+
+      - name: Sök efter svenska aktier
+        run: |
+          python - <<'PY'
+          import time
+          import yfinance as yf
+
+          sokningar = [
+              "Volvo", "Investor", "Ericsson", "Atlas Copco",
+              "Sweden", "Stockholm", "First North",
+          ]
+
+          hittade = {}
+
+          for sokord in sokningar:
+              print(f"\nSöker efter: {sokord}")
+              try:
+                  sok = yf.Search(
+                      sokord,
+                      max_results=20,
+                      news_count=0,
+                  )
+
+                  for resultat in sok.quotes:
+                      symbol = resultat.get("symbol", "")
+                      if not symbol.endswith(".ST"):
+                          continue
+
+                      hittade[symbol] = {
+                          "namn": resultat.get("shortname")
+                                  or resultat.get("longname")
+                                  or symbol,
+                          "typ": resultat.get("quoteType", "okänd"),
+                          "bors": resultat.get("exchange", "okänd"),
+                      }
+              except Exception as fel:
+                  print(f"Sökningen misslyckades: {fel}")
+
+              time.sleep(1)
+
+          print("\n--- Resultat ---")
+          for symbol, uppgifter in sorted(hittade.items()):
+              print(
+                  f"{symbol} | {uppgifter['namn']} | "
+                  f"typ: {uppgifter['typ']} | "
+                  f"börskod: {uppgifter['bors']}"
+              )
+
+          print(f"\nAntal unika symboler med .ST: {len(hittade)}")
+          print("Detta är inte en komplett bolagslista.")
+          PY
