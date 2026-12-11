@@ -20,28 +20,103 @@
       padding: 20px;
       margin: 16px 0;
     }
-    .status { color: #8a5900; }
+    .status { color: #785500; }
+    .aktie { border-top: 1px solid #e4eee7; padding: 12px 0; }
+    .upp { color: #087342; font-weight: bold; }
     p { line-height: 1.5; }
+    button {
+      background: #176a4a;
+      color: white;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font: inherit;
+    }
+    small { color: #536a5d; }
   </style>
 </head>
 <body>
   <main>
     <h1>📈 Börskollen</h1>
-    <p>Hej Martin här kommer din morgonspaning efter möjliga svenska raketaktier.</p>
+    <p>Morgonspaning efter möjliga svenska raketaktier.</p>
 
     <div class="kort">
       <h2>Morgonspaning</h2>
       <p>Planerad tid: <strong>09.15 svensk tid</strong> på börsdagar.</p>
-      <p class="status"><strong>Inte aktiverad ännu.</strong></p>
+      <p class="status">Automatisk spaning och notiser är inte aktiverade ännu.</p>
     </div>
 
     <div class="kort">
-      <h2>Dagens kandidater</h2>
-      <p>Inga börsdata anslutna ännu.</p>
+      <h2>Aktier att kika på</h2>
+      <p id="status" role="status">Söker efter data …</p>
+      <div id="aktier"></div>
+      <button id="uppdatera" type="button">Uppdatera nu</button>
+      <p><small>Appen söker efter nya uppgifter varje minut när den är öppen. Kurser kan vara fördröjda.</small></p>
     </div>
 
-    <p>En kraftig kursuppgång är ingen garanti för fortsatt uppgång.
-    Börskollen är inte investeringsrådgivning.</p>
+    <p><small>
+      En kraftig kursuppgång är ingen garanti för fortsatt uppgång.
+      Börskollen är inte investeringsrådgivning.
+    </small></p>
   </main>
+
+  <script>
+    const status = document.getElementById("status");
+    const lista = document.getElementById("aktier");
+    let hamtar = false;
+
+    async function uppdatera() {
+      if (hamtar) return;
+      hamtar = true;
+
+      try {
+        const svar = await fetch("data.json", { cache: "no-store" });
+        if (!svar.ok) throw new Error("Data saknas");
+
+        const data = await svar.json();
+        if (!Array.isArray(data.aktier) || !data.dataTid) {
+          throw new Error("Ogiltigt dataformat");
+        }
+
+        lista.replaceChildren();
+
+        for (const aktie of data.aktier) {
+          const rad = document.createElement("div");
+          rad.className = "aktie";
+
+          const namn = document.createElement("strong");
+          namn.textContent = `${aktie.namn} (${aktie.symbol})`;
+
+          const detaljer = document.createElement("p");
+          detaljer.textContent =
+            `Kurs: ${aktie.kurs} kr · Förändring: ${aktie.forandring}%`;
+
+          if (Number(aktie.forandring) > 0) {
+            detaljer.className = "upp";
+          }
+
+          rad.append(namn, detaljer);
+          lista.append(rad);
+        }
+
+        const kontrollerad = new Date().toLocaleTimeString("sv-SE", {
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        });
+        status.textContent =
+          `Datatid: ${data.dataTid}. Senast kontrollerad: ${kontrollerad}.` +
+          (data.aktier.length ? "" : " Inga kandidater att visa.");
+      } catch (fel) {
+        lista.replaceChildren();
+        status.textContent =
+          "Inga börsdata anslutna ännu. Kontrollera igen senare.";
+      } finally {
+        hamtar = false;
+      }
+    }
+
+    document.getElementById("uppdatera").addEventListener("click", uppdatera);
+    uppdatera();
+    setInterval(uppdatera, 60000);
+  </script>
 </body>
 </html>
