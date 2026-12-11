@@ -1,0 +1,113 @@
+name: Morgonnotis
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Två tider behövs för svensk sommar- och vintertid.
+    - cron: "15 7,8 * * 1-5"
+
+jobs:
+  skicka:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kontrollera svensk tid
+        id: tid
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          nu = datetime.now(ZoneInfo("Europe/Stockholm"))
+          manuell = os.environ["EVENT_NAME"] == "workflow_dispatch"
+
+          # Schemalagd körning körs bara under rätt svensk timme.
+          kor = manuell or nu.hour == 9
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fil:
+              fil.write(f"kor={'true' if kor else 'false'}\n")
+
+          print(f"Svensk tid: {nu:%Y-%m-%d %H:%M}")
+          print(f"Skicka notis: {kor}")
+          PY
+
+      - name: Installera Python
+        if: steps.tid.outputs.kor == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installera dataverktyg
+        if: steps.tid.outputs.kor == 'true'
+        run: pip install yfinance
+
+      - name: Hämta kurser och skicka notis
+        if: steps.tid.outputs.kor == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python - <<'PY'
+          import os
+          import urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import yfinance as yf
+
+          bolag = {
+              "VOLV-B.ST": "Volvo B",
+              "INVE-B.ST": "Investor B",
+              "ERIC-B.ST": "Ericsson B",
+              "ATCO-A.ST": "Atlas Copco A",
+              "HM-B.ST": "H&M B",
+          }
+
+          resultat = []
+
+          for symbol, namn in bolag.items():
+              try:
+                  info = yf.Ticker(symbol).fast_info
+                  kurs = float(info["last_price"])
+                  stangning = float(info["previous_close"])
+
+                  if kurs <= 0 or stangning <= 0:
+                      raise ValueError("Ogiltig kurs")
+
+                  procent = (kurs / stangning - 1) * 100
+                  resultat.append((procent, namn, kurs))
+              except Exception as fel:
+                  print(f"Kunde inte hämta {symbol}: {fel}")
+
+          topic = os.environ.get("NTFY_TOPIC", "")
+          if not topic:
+              raise SystemExit("GitHub-hemligheten NTFY_TOPIC saknas.")
+
+          nu = datetime.now(ZoneInfo("Europe/Stockholm"))
+          tid = nu.strftime("%H:%M")
+
+          if resultat:
+              procent, namn, kurs = max(resultat)
+              text = (
+                  f"Av {len(resultat)} testaktier: {namn} ligger högst "
+                  f"med {procent:+.2f} %. Kurs: {kurs:.2f} kr. "
+                  f"Hämtat {tid} svensk tid; kursen kan vara fördröjd."
+              )
+          else:
+              text = (
+                  f"Börskollen kunde inte hämta kurser kl. {tid}. "
+                  "Försök igen senare."
+              )
+
+          url = "https://ntfy.sh/" + urllib.parse.quote(topic, safe="")
+          request = urllib.request.Request(
+              url,
+              data=text.encode("utf-8"),
+              headers={"Title": "Borskollen"},
+              method="POST",
+          )
+
+          with urllib.request.urlopen(request, timeout=20) as svar:
+              print(f"Notis skickad. Svarskod: {svar.status}")
+          PY
