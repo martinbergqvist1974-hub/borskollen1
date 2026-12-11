@@ -1,0 +1,95 @@
+name: Hämta börsdata
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Vardagar under ungefärliga svenska handelstider.
+    # GitHub kan starta körningen senare än planerat.
+    - cron: "*/5 7-17 * * 1-5"
+
+permissions:
+  contents: write
+
+jobs:
+  hamta:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Hämta repositoryt
+        uses: actions/checkout@v4
+
+      - name: Installera Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installera dataverktyg
+        run: pip install yfinance
+
+      - name: Hämta aktier
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import yfinance as yf
+
+          bolag = {
+              "VOLV-B.ST": "Volvo B",
+              "INVE-B.ST": "Investor B",
+              "ERIC-B.ST": "Ericsson B",
+              "ATCO-A.ST": "Atlas Copco A",
+              "HM-B.ST": "H&M B",
+          }
+
+          aktier = []
+
+          for symbol, namn in bolag.items():
+              try:
+                  info = yf.Ticker(symbol).fast_info
+                  kurs = float(info["last_price"])
+                  forra_stangning = float(info["previous_close"])
+
+                  if forra_stangning <= 0:
+                      raise ValueError("Ogiltig föregående stängning")
+
+                  forandring = (kurs / forra_stangning - 1) * 100
+
+                  aktier.append({
+                      "namn": namn,
+                      "symbol": symbol,
+                      "kurs": round(kurs, 2),
+                      "forandring": round(forandring, 2),
+                  })
+              except Exception as fel:
+                  print(f"Kunde inte hämta {symbol}: {fel}")
+
+          if not aktier:
+              raise SystemExit(
+                  "Inga aktier kunde hämtas. Tidigare data behålls."
+              )
+
+          aktier.sort(key=lambda a: a["forandring"], reverse=True)
+
+          nu = datetime.now(ZoneInfo("Europe/Stockholm"))
+          data = {
+              "dataTid": "Hämtad " + nu.strftime("%Y-%m-%d %H:%M svensk tid")
+                         + " – kurserna kan vara fördröjda",
+              "aktier": aktier,
+          }
+
+          with open("data.json", "w", encoding="utf-8") as fil:
+              json.dump(data, fil, ensure_ascii=False, indent=2)
+          PY
+
+      - name: Spara data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          if git diff --cached --quiet; then
+            echo "Inga ändringar."
+          else
+            git commit -m "Uppdatera börsdata"
+            git push
+          fi
